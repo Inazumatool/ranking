@@ -55,6 +55,11 @@
   .head { gap: 8px; }
   .meline { font-weight: bold; color: #c62828; font-size: 16px; margin-top: 8px; }
   .info { font-size: 12px; color: var(--sub); margin-top: 4px; }
+  .leftTop { font-size: 15px; font-weight: 700; margin: 2px 0 4px; }
+  .leftTop b { font-size: 22px; color: var(--accent, #1e3a8a); margin: 0 2px; }
+  .leftBar { height: 8px; background: #eef0f5; border-radius: 4px; overflow: hidden; margin: 8px 0 6px; }
+  .leftBar > i { display: block; height: 100%; background: #1e3a8a; border-radius: 4px; }
+  .leftBig { font-size: 15px; } .leftBig b { font-size: 28px; margin: 0 2px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px; }
   th { font-size: 11px; color: var(--sub); font-weight: normal; text-align: right; padding: 4px 4px; border-bottom: 1px solid var(--line); }
   th:nth-child(2) { text-align: left; }
@@ -112,6 +117,7 @@
         <button id="goUp" style="margin-top:12px">スクショを上げる</button></div>
       <div class="card" id="vMain">
         <div class="head"><select id="vSeasonSel"></select><select id="vDay"></select></div>
+        <div id="vLeft" class="leftTop"></div>
         <div id="vSeason" class="info"></div>
         <label for="vFocus">注目する人（赤で表示・グラフも赤線）</label>
         <select id="vFocus"></select>
@@ -131,10 +137,11 @@
         <div id="gChips" class="note" style="margin-top:6px"></div>
         <div class="note" style="margin-top:4px">実線＝これまで（各日の最後のスクショ）、点線と帯＝最終日までの予想（帯は8割の範囲）。名前を押すと、その人の線に色がつきます。</div></div>
       <div class="card pred"><h2>最終日の10位ボーダー予想</h2><div id="vPred"></div><div id="vPredNote" class="note" style="margin-top:6px"></div></div>
-      <div class="card sched"><h2>日程</h2><div id="vSched"></div></div>
-      <div class="card hide" id="vEloCard"><h2>相手との点差ごとの獲得点（管理者だけに表示）</h2>
-        <table><thead><tr><th>相手との差</th><th>勝ち</th><th>引き分け</th><th>負け</th></tr></thead><tbody id="vElo"></tbody></table>
-        <div class="note" style="margin-top:6px">差＝相手の点 − 自分の点（プラスは格上）。対戦履歴27試合から逆算した式で、25試合が完全一致。</div></div>
+      <div class="card sched" id="vLeftBox" style="cursor:pointer"><h2>シーズンの残り <span id="vSchedHint" style="font-size:12px;font-weight:normal;color:var(--sub)">（押すと全日程）</span></h2><div id="vLeftCard"></div><div id="vSched" class="hide" style="margin-top:8px"></div></div>
+      <div class="card hide" id="vCodeCard"><h2>コード更新（管理者だけに表示）</h2>
+        <div class="note" style="margin-bottom:8px">Claude がドライブに置いた新しいコードに入れ替えて、サイトにも反映します。ふだんは10分以内に自動で入るので、急ぐときだけ押します。</div>
+        <button id="codeUp" class="sub">最新のコードに入れ替える</button>
+        <div id="codeMsg" class="note" style="margin-top:8px"></div></div>
       <div id="vTime" class="info" style="font-size:11px;margin-top:6px"></div>
       <button id="reload" class="sub">最新にする</button>
     </div>
@@ -191,6 +198,46 @@
 
   // サーバー（Apps Script のウェブアプリ）。デプロイし直してURLが変わったら、ここを書き換える
   const API = 'https://script.google.com/macros/s/AKfycbyYmdi3hdkB61_6I-rB9oM39Aj6E4OCfpgh5uJEWtPWrjhpPkX1NyyhXYDoFAlzvwbTgQ/exec';
+  // シーズンの残り日数：1日は朝5時から次の朝4時59分まで。最終日の次の日の5時で終わり
+  function drawLeft(d) {
+    const top = $('vLeft'), box = $('vLeftCard');
+    if (!d || !d.seasonEnd || d.seasonEnd === '9999/12/31') { top.innerHTML = ''; box.innerHTML = '<div class="note">このシーズンの終わりの日が決まっていません</div>'; return; }
+    const ymd = x => { const p = String(x).split('/'); return Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2])); };
+    const now = Date.now() + 9 * 3600000 - 5 * 3600000; // 日本時間で、朝5時を日の境目に
+    const todayMs = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate());
+    const startMs = ymd(d.seasonStart), endMs = ymd(d.seasonEnd);
+    const total = Math.round((endMs - startMs) / 86400000) + 1;
+    const left = Math.round((endMs - todayMs) / 86400000) + 1; // 今日を入れた残り
+    const md = ms => (new Date(ms).getUTCMonth() + 1) + '/' + new Date(ms).getUTCDate();
+    const fin = md(endMs + 86400000) + ' 4:59';
+    if (left <= 0) {
+      top.innerHTML = 'シーズンは終わりました';
+      box.innerHTML = '<div class="leftBig">' + esc(d.season) + 'は ' + md(endMs) + ' で終わりました</div>';
+      return;
+    }
+    if (todayMs < startMs) {
+      top.innerHTML = 'シーズン開始まで <b>' + Math.round((startMs - todayMs) / 86400000) + '</b>日';
+      box.innerHTML = '<div class="leftBig">' + md(startMs) + ' から始まります</div>';
+      return;
+    }
+    const hoursLeft = Math.max(0, Math.ceil((endMs + 86400000 - now) / 3600000));
+    top.innerHTML = left === 1 ? '今日が最終日　残り <b>' + hoursLeft + '</b>時間' : '残り <b>' + left + '</b>日';
+    const passed = total - left;
+    box.innerHTML = '<div class="leftBig">' + (left === 1 ? '今日が最終日。残り <b>' + hoursLeft + '</b>時間' : '残り <b>' + left + '</b>日（今日を入れて）') + '</div>'
+      + '<div class="leftBar"><i style="width:' + Math.round(passed / total * 100) + '%"></i></div>'
+      + '<div class="note">' + md(startMs) + ' 〜 ' + md(endMs) + '（全' + total + '日）。' + passed + '日たちました。終わりは ' + fin + '</div>';
+    drawSched(startMs, endMs, todayMs, md);
+  }
+  // 全日程（「シーズンの残り」を押すと開く）。1日は朝5時から次の朝4時59分まで
+  function drawSched(startMs, endMs, todayMs, md) {
+    let h = '';
+    for (let t = startMs, i = 1; t <= endMs; t += 86400000, i++) {
+      const cls = t < todayMs ? 'done' : t === todayMs ? 'today' : '';
+      const tag = t < todayMs ? '済' : t === todayMs ? '今日' : t === endMs ? '最終日' : '';
+      h += '<div class="' + cls + '"><span>' + i + '日目　' + md(t) + ' 5:00 〜 ' + md(t + 86400000) + ' 4:59</span><span>' + tag + '</span></div>';
+    }
+    $('vSched').innerHTML = h;
+  }
   async function call(fn, ...args) {
     let res;
     try {
@@ -317,6 +364,17 @@
       TIMES['合言葉'] = '合言葉 ' + sec(performance.now() - tp);
       SITE = r === true ? { canView: true, canUp: true } : r;
       $('adminMark').classList.toggle('hide', !SITE.admin);
+      $('vCodeCard').classList.toggle('hide', !SITE.admin);
+      $('vLeftBox').onclick = () => {
+        const open = $('vSched').classList.toggle('hide') === false;
+        $('vSchedHint').textContent = open ? '（押すと閉じる）' : '（押すと全日程）';
+        if (open) { const t = $('vSched').querySelector('.today'); if (t) t.scrollIntoView({ block: 'nearest' }); }
+      };
+      $('codeUp').onclick = async () => {
+        const b = $('codeUp'); b.disabled = true; $('codeMsg').textContent = '入れ替え中…（10〜30秒かかります）';
+        try { $('codeMsg').textContent = await call('siteCodeUpdate', PASS); } catch (e) { $('codeMsg').textContent = errText(e); }
+        b.disabled = false;
+      };
       try { localStorage.setItem('pass', PASS); } catch (e) {}
       if (SITE.title) { $('title').textContent = SITE.title; document.title = SITE.title; }
       if (SITE.notice) { $('notice').textContent = SITE.notice; $('notice').classList.remove('hide'); }
@@ -398,7 +456,7 @@
           $('lockTitle').textContent = 'ランキングを見るには';
           $('lockMsg').innerHTML = 'このページは、スクショを上げてくれた人だけが見られます。<br>いまのランキング画面を撮って上げると、次の朝5時まで見られるようになります。';
         }
-        ['vRows', 'vPred', 'vSched', 'vDay', 'vFocus'].forEach(id => $(id).innerHTML = '');
+        ['vRows', 'vPred', 'vLeftCard', 'vLeft', 'vSched', 'vDay', 'vFocus'].forEach(id => $(id).innerHTML = '');
         $('vGraph').parentNode.classList.add('hide');
         document.querySelectorAll('.card.pred, .card.sched').forEach(c => c.classList.add('hide'));
         if (pre) tab('up'); // 開いたときは、いきなり「上げる」画面にする
@@ -407,7 +465,7 @@
       document.querySelectorAll('.card.pred, .card.sched').forEach(c => c.classList.remove('hide'));
       if (!d.ok) {
         $('vSeason').textContent = d.msg;
-        ['vRows', 'vPred', 'vSched', 'vDay', 'vFocus'].forEach(id => $(id).innerHTML = '');
+        ['vRows', 'vPred', 'vLeftCard', 'vLeft', 'vSched', 'vDay', 'vFocus'].forEach(id => $(id).innerHTML = '');
         $('vMe').textContent = ''; $('vInfo').textContent = ''; $('vGraph').parentNode.classList.add('hide');
         return;
       }
@@ -436,17 +494,8 @@
       $('vGraph').parentNode.classList.toggle('hide', !(d.fc && d.fc.hist));
       drawGraph();
       $('vPred').innerHTML = fcLines(d).map(x => '<div><span>' + esc(x[0]) + '</span><span>' + esc(x[1]) + '</span></div>').join('');
-      $('vEloCard').classList.toggle('hide', !d.elo);
-      if (d.elo) {
-        const sg = v => (v > 0 ? '+' : '') + v;
-        $('vElo').innerHTML = d.elo.map(e => '<tr><td>' + (e.diff > 0 ? e.diff + '点上' : e.diff < 0 ? (-e.diff) + '点下' : '同じ') + '</td><td class="plus">' + sg(e.win) + '</td><td>' + sg(e.draw) + '</td><td class="minus">' + sg(e.lose) + '</td></tr>').join('');
-      }
       $('vPredNote').textContent = d.fc ? 'このシーズンの記録と対戦の点数の式から、1日10回の対戦を3000回シミュレーションした予想です（' + d.fc.at + 'の時点・残り約' + (Math.round(d.fc.days * 10) / 10) + '日）。カッコ内は8割の確率でおさまる範囲。' : '';
-      let today = false;
-      $('vSched').innerHTML = d.schedule.map(s => {
-        const cls = s.done ? 'done' : (!today ? (today = true, 'today') : '');
-        return '<div class="' + cls + '"><span>' + esc(s.text) + '</span><span>' + (s.done ? '済' : cls === 'today' ? '今日' : '') + '</span></div>';
-      }).join('');
+      drawLeft(d);
     } catch (e) { $('vSeason').textContent = '読み込めませんでした：' + errText(e); }
     finally { $('reload').disabled = false; $('vFocus').disabled = false; }
   }
