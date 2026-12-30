@@ -490,7 +490,7 @@
         const lv = x => x >= 35 ? 3 : x >= 15 ? 2 : x > 0 ? 1 : 0;
         const strip = sh ? '<div class="act">' + ['朝', '昼', '夕', '夜', '深'].map((t, i) => '<span class="a' + lv(sh[i]) + '">' + t + '</span>').join('') + '</div>' : '';
         ACTS[r.name] = r.act;
-        return '<tr class="' + cls + '" data-name="' + esc(r.name) + '"><td class="rk">' + esc(r.rank) + '</td><td class="nm">' + esc(r.name) + (whoisOf(r.name) ? '<div class="whois">＝ ' + esc(whoisOf(r.name)) + '</div>' : '') + strip + '</td><td>' + esc(r.total) + '</td>'
+        return '<tr class="' + cls + '" data-name="' + esc(r.name) + '"><td class="rk">' + esc(r.rank) + '</td><td class="nm">' + esc(r.name) + (whoisOf(r.name) ? '<div class="whois">' + esc(whoisOf(r.name)) + '</div>' : '') + strip + '</td><td>' + esc(r.total) + '</td>'
           + num(r.d0, f[0]) + num(r.d1, f[1]) + num(r.d2, f[2]) + '</tr>';
       }).join('');
       SDAYS = d.seasonDays || [];
@@ -746,9 +746,9 @@
       cands.forEach(c => {
         const b = document.createElement('button'); b.className = 'cand';
         b.innerHTML = '<span class="cn"></span><span class="ci"></span><span class="cw"></span>';
-        const cName = c.name + (c.nick && c.nick !== c.name ? ' ＝ ' + c.nick : '');
+        const cName = c.name + (c.nick && c.nick !== c.name ? '（' + c.nick + '）' : '');
         b.querySelector('.ci').textContent = 'ID ' + c.id;
-        b.querySelector('.cn').textContent = cName + (c.team ? '（' + c.team + '）' : '');
+        b.querySelector('.cn').textContent = cName + (c.team && cName !== c.name ? '・' + c.team : c.team ? '（' + c.team + '）' : '');
         b.querySelector('.cw').textContent = c.why;
         b.onclick = async () => {
           if (!confirm('「' + u.name + '」は「' + cName + '」（ID ' + c.id + '）で合っていますか？')) return;
@@ -848,8 +848,8 @@
         const shown = nm === String(r.name) ? nm : nm + '…', wi = whoisOf(r.name);
         g.fillText(shown, X.nm, wi ? y + 22 : y + 30);
         if (wi) {
-          let w2 = '＝ ' + wi; g.font = '13px ' + F; g.fillStyle = '#8a90a0';
-          while (g.measureText(w2).width > 330 && w2.length > 3) w2 = w2.slice(0, -1);
+          let w2 = wi; g.font = '13px ' + F; g.fillStyle = '#8a90a0';
+          while (g.measureText(w2).width > 330 && w2.length > 1) w2 = w2.slice(0, -1);
           g.fillText(w2, X.nm, y + 39); g.fillStyle = me ? '#d32f2f' : '#222831';
         }
         g.font = 'bold 20px ' + F; right(String(r.total), X.tot + 60, y + 30);
