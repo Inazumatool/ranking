@@ -39,6 +39,7 @@
   .idbox { font-family: "Roboto Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 22px; letter-spacing: 2px; font-weight: bold; color: var(--ink); background: #f4f6fb; border-radius: 8px; padding: 6px 10px; margin: 6px 0 4px; display: block; width: fit-content; font-variant-numeric: slashed-zero; }
   .cands button.cand { display: block; text-align: left; background: #eef3fd; color: var(--ink); border: 1px solid #c9d8f5; margin-top: 8px; padding: 10px 12px; }
   .cands .cn { display: block; font-weight: bold; font-size: 15px; }
+  .cands .ci { display: block; font-family: "Roboto Mono", "SFMono-Regular", Menlo, Consolas, monospace; font-size: 14px; letter-spacing: 1px; margin-top: 2px; font-variant-numeric: slashed-zero; }
   .cands .cw { display: block; font-size: 12px; color: var(--sub); margin-top: 2px; }
   .fix { margin-top: 6px; } .fix summary { font-size: 12px; color: var(--main); cursor: pointer; }
   .fix input { margin-top: 6px; font-family: monospace; text-transform: uppercase; }
@@ -65,6 +66,7 @@
   th:nth-child(2) { text-align: left; }
   td { padding: 7px 4px; border-bottom: 1px solid #eef0f5; text-align: right; font-variant-numeric: tabular-nums; }
   td.nm { text-align: left; word-break: break-all; }
+  td.nm .whois { font-size: 12px; font-weight: normal; color: var(--sub); line-height: 1.4; }
   #vRows tr { cursor: pointer; }
   td.rk { color: var(--sub); width: 2.2em; }
   tr.me td { background: var(--me); font-weight: bold; }
@@ -348,6 +350,10 @@
     return out;
   }
   function say(el, text, cls) { el.textContent = text; el.className = 'msg ' + (cls || ''); }
+  // 呼び名（シート「呼び名」に管理者が書いたもの）。今の名前と同じなら出さない
+  let WHOIS = {};
+  const whoisOf = nm => { const w = Object.prototype.hasOwnProperty.call(WHOIS, nm) ? String(WHOIS[nm]) : ''; return w && w !== nm ? w : ''; };
+  const withWho = nm => nm + (whoisOf(nm) ? '（' + whoisOf(nm) + '）' : '');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
   // ===== 合言葉 =====
@@ -470,8 +476,9 @@
         return;
       }
       $('vSeason').textContent = ''; DAY_SHOWN = d.day;
+      WHOIS = d.who || {};
       $('vDay').innerHTML = d.days.map(x => '<option' + (x === d.day ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
-      $('vFocus').innerHTML = d.rows.map(r => '<option' + (r.name === d.meName ? ' selected' : '') + '>' + esc(r.name) + '</option>').join('');
+      $('vFocus').innerHTML = d.rows.map(r => '<option value="' + esc(r.name) + '"' + (r.name === d.meName ? ' selected' : '') + '>' + esc(withWho(r.name)) + '</option>').join('');
       $('vMe').textContent = d.me || '';
       $('vInfo').textContent = d.info || '';
       LAST_VIEW = d;
@@ -483,7 +490,7 @@
         const lv = x => x >= 35 ? 3 : x >= 15 ? 2 : x > 0 ? 1 : 0;
         const strip = sh ? '<div class="act">' + ['朝', '昼', '夕', '夜', '深'].map((t, i) => '<span class="a' + lv(sh[i]) + '">' + t + '</span>').join('') + '</div>' : '';
         ACTS[r.name] = r.act;
-        return '<tr class="' + cls + '" data-name="' + esc(r.name) + '"><td class="rk">' + esc(r.rank) + '</td><td class="nm">' + esc(r.name) + strip + '</td><td>' + esc(r.total) + '</td>'
+        return '<tr class="' + cls + '" data-name="' + esc(r.name) + '"><td class="rk">' + esc(r.rank) + '</td><td class="nm">' + esc(r.name) + (whoisOf(r.name) ? '<div class="whois">＝ ' + esc(whoisOf(r.name)) + '</div>' : '') + strip + '</td><td>' + esc(r.total) + '</td>'
           + num(r.d0, f[0]) + num(r.d1, f[1]) + num(r.d2, f[2]) + '</tr>';
       }).join('');
       SDAYS = d.seasonDays || [];
@@ -657,7 +664,7 @@
     });
     $('gChips').innerHTML = oth.map(o => {
       const on = GHL[o.name], col = on ? HLC[hlNames.indexOf(o.name) % HLC.length] : '#c9ceda';
-      return '<span data-nm="' + esc(o.name) + '" style="display:inline-block;margin:2px 4px 2px 0;padding:3px 9px;border-radius:12px;cursor:pointer;border:1px solid ' + col + ';' + (on ? 'background:' + col + ';color:#fff' : 'color:#555') + '">' + esc(o.name) + '</span>';
+      return '<span data-nm="' + esc(o.name) + '" style="display:inline-block;margin:2px 4px 2px 0;padding:3px 9px;border-radius:12px;cursor:pointer;border:1px solid ' + col + ';' + (on ? 'background:' + col + ';color:#fff' : 'color:#555') + '">' + esc(withWho(o.name)) + '</span>';
     }).join('');
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="ポイントの推移"><defs><clipPath id="gClip"><rect x="' + L + '" y="' + T + '" width="' + (W - L - Rr) + '" height="' + (H - T - Bm) + '"/></clipPath></defs>' + g + '</svg>'
       + '<div class="note"><span style="color:#1e3a8a">━ 10位ボーダー</span>　<span style="color:#d32f2f">━ ' + (d.fc.me ? esc(d.fc.me.name) : '') + '</span></div>';
@@ -738,11 +745,13 @@
       const cbox = d.querySelector('.cands');
       cands.forEach(c => {
         const b = document.createElement('button'); b.className = 'cand';
-        b.innerHTML = '<span class="cn"></span><span class="cw"></span>';
-        b.querySelector('.cn').textContent = c.name + (c.team ? '（' + c.team + '）' : '');
+        b.innerHTML = '<span class="cn"></span><span class="ci"></span><span class="cw"></span>';
+        const cName = c.name + (c.nick && c.nick !== c.name ? ' ＝ ' + c.nick : '');
+        b.querySelector('.ci').textContent = 'ID ' + c.id;
+        b.querySelector('.cn').textContent = cName + (c.team ? '（' + c.team + '）' : '');
         b.querySelector('.cw').textContent = c.why;
         b.onclick = async () => {
-          if (!confirm('「' + u.name + '」は「' + c.name + '」で合っていますか？')) return;
+          if (!confirm('「' + u.name + '」は「' + cName + '」（ID ' + c.id + '）で合っていますか？')) return;
           cbox.querySelectorAll('button').forEach(x => x.disabled = true);
           try {
             const r = await call('uploadSetId', PASS, { name: u.name, team: u.team }, '', c.id, WHO, 'pick');
@@ -836,7 +845,13 @@
         g.font = 'bold 20px ' + F; g.fillText(String(r.rank), X.rk, y + 30);
         g.font = (me ? 'bold ' : '') + '19px ' + F;
         let nm = String(r.name); while (g.measureText(nm).width > 330 && nm.length > 1) nm = nm.slice(0, -1);
-        g.fillText(nm === String(r.name) ? nm : nm + '…', X.nm, y + 30);
+        const shown = nm === String(r.name) ? nm : nm + '…', wi = whoisOf(r.name);
+        g.fillText(shown, X.nm, wi ? y + 22 : y + 30);
+        if (wi) {
+          let w2 = '＝ ' + wi; g.font = '13px ' + F; g.fillStyle = '#8a90a0';
+          while (g.measureText(w2).width > 330 && w2.length > 3) w2 = w2.slice(0, -1);
+          g.fillText(w2, X.nm, y + 39); g.fillStyle = me ? '#d32f2f' : '#222831';
+        }
         g.font = 'bold 20px ' + F; right(String(r.total), X.tot + 60, y + 30);
         const pm = (v, x) => { const n = Number(v); g.fillStyle = v === '' || isNaN(n) ? '#b0b5c0' : n > 0 ? '#1b8a4a' : n < 0 ? '#d32f2f' : '#8a90a0'; g.font = '17px ' + F; right(v === '' ? '-' : (n > 0 ? '+' : '') + v, x + 60, y + 30); };
         pm(r.d0, X.d0); pm(r.d1, X.d1);
