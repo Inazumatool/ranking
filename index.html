@@ -125,7 +125,7 @@
         <div id="vInfo" class="info"></div>
         <button id="saveImg" class="sub" style="margin:6px 0">画像で保存</button>
         <table><thead><tr><th>順位</th><th>名前</th><th>合計</th><th>当日</th><th>前日</th><th>前々日</th></tr></thead><tbody id="vRows"></tbody></table>
-        <div class="legend">名前の下の5マス＝このシーズンに殴っていた時間帯の傾向（朝・昼・夕方・夜・深夜。濃いほど多い）。行を押すと詳しく出ます。太線＝10位のボーダー　赤＝注目する人　<span class="q">黄</span>＝夜の間に増えた分を、まだ前日・当日に振り分けていない</div>
+        <div class="legend">名前の下の5マス＝これまでの全シーズンで殴っていた時間帯の傾向（朝・昼・夕方・夜・深夜。濃いほど多い）。行を押すと詳しく出ます。太線＝10位のボーダー　赤＝注目する人　<span class="q">黄</span>＝夜の間に増えた分を、まだ前日・当日に振り分けていない</div>
       </div>
       <div class="card chart"><h2>ポイントの推移</h2>
         <div class="head" style="margin-bottom:8px"><select id="gRange">
@@ -518,7 +518,7 @@
     const LB = ['朝', '昼', '夕方', '夜', '深夜'], TM = ['5-10時', '10-15時', '15-19時', '19-24時', '0-5時'];
     const max = x ? Math.max.apply(null, x.share.concat([1])) : 1;
     const body = !x ? '<div class="note">記録がありません。</div>'
-      : '<h4>殴る時間帯の傾向（このシーズン・' + esc(x.days) + '日分）</h4>'
+      : '<h4>殴る時間帯の傾向（これまでの全シーズン・' + esc(x.days) + '日分）</h4>'
         + (x.total ? LB.map((l, i) => '<div class="bar"><b>' + l + '</b><i style="width:' + Math.round(x.share[i] / max * 60) + '%"></i><span>' + esc(x.share[i]) + '%</span><span class="note">（' + TM[i] + '・' + esc(x.pts[i]) + '点分）</span></div>').join('')
           : '<div class="note">まだ点が動いた記録がありません。</div>')
         + '<h4>この日の動き</h4>' + (x.today.length ? x.today.map(mvRow).join('') : '<div class="note">動きなし</div>')
